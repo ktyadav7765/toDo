@@ -14,16 +14,45 @@ const createTask = asyncHandler(async (req, res) => {
   });
 });
 
+
 const getMyTasks = asyncHandler(async (req, res) => {
   const filter = { user: req.user.id };
 
-  if (req.query.status) {
-    filter.status = req.query.status;
+  if (req.query.status) filter.status = req.query.status;
+  if (req.query.priority) filter.priority = req.query.priority;
+
+  if (req.query.search) {
+    filter.title = { $regex: req.query.search, $options: 'i' };
   }
 
-  if (req.query.priority) {
-    filter.priority = req.query.priority;
+  const page = parseInt(req.query.page) || 1;
+  const limit = parseInt(req.query.limit) || 5;
+  const skip = (page - 1) * limit;
+
+  let query = Task.find(filter);
+
+  if (req.query.sort) {
+    const sortBy = req.query.sort.split(',').join(' ');
+    query = query.sort(sortBy);
+  } else {
+    query = query.sort('-createdAt');
   }
+
+  const tasks = await query.skip(skip).limit(limit);
+  const total = await Task.countDocuments(filter);
+
+  res.status(200).json({
+    success: true,
+    count: tasks.length,
+    pagination: {
+      currentPage: page,
+      totalPages: Math.ceil(total / limit),
+      totalTasks: total
+    },
+    data: tasks
+  });
+});
+
 
   const tasks = await Task.find(filter).sort('-createdAt');
 
